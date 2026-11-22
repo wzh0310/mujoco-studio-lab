@@ -55,7 +55,7 @@ if REPO not in sys.path:
 if os.path.dirname(__file__) not in sys.path:
     sys.path.insert(0, os.path.dirname(__file__))
 
-from push_cube_env import (  # noqa: E402
+from pushcube_envs.push_cube_env import (  # noqa: E402
     PushCubeEnv, HOME_POS, HOME_QUAT, TARGET_XY,
     IMG_SIZE, STATE_LOW, STATE_HIGH,
 )

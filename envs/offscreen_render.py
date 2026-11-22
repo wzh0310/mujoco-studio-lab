@@ -52,19 +52,52 @@ class OffscreenRenderer:
         self.lite_data = None
         self._lite_cube_qadr = None
 
-    def _ensure_init(self):
-        if self._full is not None:
+    def _ensure_model(self):
+        """Load the proxy model without creating a GL context."""
+        if self.lite_model is not None:
             return
-        self._full = mujoco.Renderer(self.full_model, height=224, width=224)
         self.lite_model = mujoco.MjModel.from_xml_path(self._lite_xml)
         self.lite_data = mujoco.MjData(self.lite_model)
         if self._disable_shadow:
             for i in range(self.lite_model.nlight):
                 self.lite_model.light_castshadow[i] = 0
-        self._lite = mujoco.Renderer(self.lite_model, height=84, width=84)
         self._lite_cube_qadr = self.lite_model.jnt_qposadr[
             mujoco.mj_name2id(self.lite_model, mujoco.mjtObj.mjOBJ_JOINT,
                               'cube_free')]
+
+    def _ensure_init(self):
+        if self._full is not None:
+            return
+        self._ensure_model()
+        self._full = mujoco.Renderer(self.full_model, height=224, width=224)
+        self._lite = mujoco.Renderer(self.lite_model, height=84, width=84)
+
+    def apply_scene(self, scene):
+        """Sync shared generalisation-scene visuals into the 84x84 proxy.
+
+        Keeps the cheap training-grade observation consistent with the full
+        physics scene: target location, key light intensity and surface colours.
+        """
+        self._ensure_model()
+        target_xy = scene.get('target_xy')
+        if target_xy is not None:
+            tid = mujoco.mj_name2id(self.lite_model, mujoco.mjtObj.mjOBJ_BODY,
+                                    'target')
+            self.lite_model.body_pos[tid, 0] = float(target_xy[0])
+            self.lite_model.body_pos[tid, 1] = float(target_xy[1])
+        light = scene.get('light_rgb')
+        if light is not None:
+            self.lite_model.light_diffuse[0, :3] = np.asarray(light, dtype=np.float64)
+        for mat_name, key in (('table_top_mat', 'table_rgba'),
+                              ('cube_mat', 'cube_rgba'),
+                              ('target_mat', 'target_rgba')):
+            rgba = scene.get(key)
+            if rgba is None:
+                continue
+            mid = mujoco.mj_name2id(self.lite_model, mujoco.mjtObj.mjOBJ_MATERIAL,
+                                    mat_name)
+            if mid >= 0:
+                self.lite_model.mat_rgba[mid] = np.asarray(rgba, dtype=np.float64)
 
     def _sync_lite(self):
         """Copy the real cube pose + hand position into the proxy scene."""

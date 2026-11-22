@@ -94,7 +94,8 @@ class PushCubeEnv(gym.Env):
     def __init__(self, xml_path=DEFAULT_XML, frame_skip=10, image_obs=True,
                  max_episode_steps=50, render_mode=None,
                  obs_mode=None, render_camera=None,
-                 randomize_start=False, start_xy_range=0.03, rgb_preset='train'):
+                 randomize_start=False, start_xy_range=0.03, rgb_preset='train',
+             scene_override=False):
         super().__init__()
         # ``obs_mode`` is the new canonical switch.  Fall back to the legacy
         # ``image_obs`` flag when unset so all existing callers keep working.
@@ -117,6 +118,11 @@ class PushCubeEnv(gym.Env):
         self.start_xy_range = float(start_xy_range)
         self.rgb_preset = rgb_preset if rgb_preset in PRESETS else 'train'
         self._cube_start_xy = np.array([0.62, -0.12], dtype=np.float64)
+        # Generalisation scene injection. Disabled by default so every existing
+        # caller keeps exactly the same behaviour as before.
+        self.scene_override = bool(scene_override)
+        self.target_xy = np.array(TARGET_XY, dtype=np.float64)
+        self._scene_meta = None
 
         self.model = mujoco.MjModel.from_xml_path(self.xml_path)
         self.data = mujoco.MjData(self.model)
@@ -184,7 +190,7 @@ class PushCubeEnv(gym.Env):
         return np.concatenate([
             self.data.qpos[:7].copy(),          # arm joint angles
             self.data.xpos[self._cube_body].copy(),   # cube position
-            np.array([TARGET_XY[0], TARGET_XY[1], 0.752]),  # target position
+            np.array([self.target_xy[0], self.target_xy[1], 0.752]),  # target position
         ]).astype(np.float32)
 
     def _get_rgb(self):
@@ -216,7 +222,7 @@ class PushCubeEnv(gym.Env):
 
     def _cube_target_dist(self):
         c = self.data.xpos[self._cube_body]
-        return float(np.linalg.norm(c[:2] - TARGET_XY))
+        return float(np.linalg.norm(c[:2] - self.target_xy))
 
     def _ee_cube_dist(self):
         ee = self.data.xpos[self._hand_body]
@@ -268,6 +274,57 @@ class PushCubeEnv(gym.Env):
         terminated = bool(success or fell)
         return float(reward), comps, terminated
 
+    # ---------------------------------------------------------- generalisation
+    def _apply_scene(self, scene):
+        """Apply one shared generalisation-test scene.
+
+        ``scene`` is a plain dict emitted by the common scene generator.  It
+        carries ABSOLUTE cube/target XY coordinates plus optional visual
+        jitter, so every algorithm consumes byte-identical task geometry.
+        Physics (action space, reward, success radius) is never changed.
+        """
+        cube_xy = np.asarray(scene.get('cube_xy', self._cube_start_xy),
+                             dtype=np.float64)
+        target_xy = np.asarray(scene.get('target_xy', TARGET_XY), dtype=np.float64)
+        self.target_xy = target_xy.copy()
+
+        # cube initial pose: free joint qpos is [x, y, z, qw, qx, qy, qz]
+        qadr = self.model.jnt_qposadr[
+            mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, 'cube_free')]
+        cube_z = self.data.qpos[qadr + 2]
+        self.data.qpos[qadr:qadr + 3] = [cube_xy[0], cube_xy[1], cube_z]
+        self.data.qpos[qadr + 3:qadr + 7] = [1.0, 0.0, 0.0, 0.0]
+
+        # target disc is a visual-only body (contype=0): move it in the model
+        tid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_BODY, 'target')
+        self.model.body_pos[tid, 0] = target_xy[0]
+        self.model.body_pos[tid, 1] = target_xy[1]
+
+        # lighting / surface colour jitter (visual observations only)
+        light = scene.get('light_rgb')
+        if light is not None:
+            self.model.light_diffuse[0, :3] = np.asarray(light, dtype=np.float64)
+        for mat_name, key in (('table_top_mat', 'table_rgba'),
+                              ('cube_mat', 'cube_rgba'),
+                              ('target_mat', 'target_rgba')):
+            rgba = scene.get(key)
+            if rgba is None:
+                continue
+            mid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_MATERIAL,
+                                    mat_name)
+            if mid >= 0:
+                self.model.mat_rgba[mid] = np.asarray(rgba, dtype=np.float64)
+
+        # keep the fast 84x84 proxy renderer geometrically + visually in sync
+        if self._offscreen is not None:
+            self._offscreen.apply_scene(scene)
+
+        self._scene_meta = {
+            'scene_id': int(scene.get('scene_id', -1)),
+            'cube_xy': cube_xy.tolist(),
+            'target_xy': target_xy.tolist(),
+        }
+
     # ------------------------------------------------------------------ gym API
     def seed(self, seed=None):
         """Explicit seed setter (Gymnasium also accepts ``reset(seed=...)``)."""
@@ -280,6 +337,8 @@ class PushCubeEnv(gym.Env):
         mujoco.mj_resetDataKeyframe(self.model, self.data, self._home_key)
         self.data.mocap_pos[0] = HOME_POS
         self.data.mocap_quat[0] = HOME_QUAT
+        self.target_xy = np.array(TARGET_XY, dtype=np.float64)
+        self._scene_meta = None
         if self.randomize_start:
             dx = self.np_random.uniform(-self.start_xy_range, self.start_xy_range)
             dy = self.np_random.uniform(-self.start_xy_range, self.start_xy_range)
@@ -289,6 +348,8 @@ class PushCubeEnv(gym.Env):
             cube_z = self.data.qpos[qadr + 2]
             self.data.qpos[qadr:qadr + 3] = [cq[0], cq[1], cube_z]
             self.data.qpos[qadr + 3:qadr + 7] = [1, 0, 0, 0]
+        if self.scene_override and options and 'scene' in options:
+            self._apply_scene(options['scene'])
         mujoco.mj_forward(self.model, self.data)
         self._rgb_cache = None
         self._steps = 0
@@ -296,7 +357,9 @@ class PushCubeEnv(gym.Env):
         obs = self._get_obs()
         info = {'cube_target_dist': self._prev_dist, 'success': False,
                 'fell_off': False,
-                'cube_start_xy': self.data.xpos[self._cube_body][:2].copy()}
+                'cube_start_xy': self.data.xpos[self._cube_body][:2].copy(),
+                'target_xy': self.target_xy.copy(),
+                'scene_id': (self._scene_meta or {}).get('scene_id', -1)}
         return obs, info
 
     def step(self, action):
