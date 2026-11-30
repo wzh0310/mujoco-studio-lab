@@ -68,6 +68,19 @@ export MUJOCO_GL=egl LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless
 
 ## 3. 快速上手
 
+**一键入口（配置驱动）**：依赖文件见根目录 `requirements.txt` / `environment.yml`
+（对应 `mujoco` 环境），默认参数见 `configs/default.yaml` 与 `configs/README.md`。
+
+```bash
+python train.py --dry-run
+python eval.py --set eval.args.checkpoint=<checkpoint 绝对路径>
+python demo.py --dry-run
+```
+
+`--set` 可覆盖任意点分路径参数，`--config` 可切换整份配置；`paths` 段支持环境变量覆盖。
+以下为原有分步命令，供需要细粒度控制时使用：
+
+
 以下命令均在**容器内的仓库根目录**执行，且已激活 `mujoco` 环境并设置好上面的 EGL 变量。
 
 ### 步骤 1：场景可视化（WebViewer）

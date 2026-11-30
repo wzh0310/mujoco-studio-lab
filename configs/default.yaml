@@ -1,0 +1,55 @@
+# mujoco-studio-lab 默认运行配置
+# -----------------------------------------------------------------------------
+# 用法：python train.py / eval.py / demo.py
+#   --config 指向其它 YAML；--set 点分路径覆盖；--dry-run 只打印底层命令。
+# 路径占位符在运行时展开：优先读同名环境变量，未设置时按仓库相对位置推导。
+# -----------------------------------------------------------------------------
+
+paths:
+  # 仓库根 / 四仓共同工作目录，通常无需修改
+  REPO_ROOT: ${REPO_ROOT}
+  WORKSPACE_ROOT: ${WORKSPACE_ROOT}
+  # 兄弟仓库路径，可用 STUDIO_LAB_ROOT 覆盖
+  STUDIO_LAB_ROOT: ${STUDIO_LAB_ROOT}
+  # 实验输出根目录，可用 OUTPUTS_DIR 覆盖
+  OUTPUTS_DIR: ${OUTPUTS_DIR}
+  # MuJoCo 模型文件与演示素材输出
+  MUJOCO_MODEL_PATH: ${STUDIO_LAB_ROOT}/model.xml
+  DEMO_OUTDIR: ${STUDIO_LAB_ROOT}/assets
+  # WebViewer 地址（先运行 scripts/start_webviewer.sh）
+  WEBVIEWER_URL: http://127.0.0.1:8081/
+
+# 训练：委托给现有 LeRobot 训练 wrapper，配置仍是本仓成熟的 act_*.yaml
+train:
+  script: scripts/train_act_push_cube.py
+  args:
+    # ACT 基线配置。可选：act_baseline.yaml / act_full_train.yaml /
+    # act_push_cube.yaml / final_best_train.yaml
+    # 可调范围：不同配置对应不同 steps、batch、增强策略；见 configs/README.md
+    config_path: configs/act_baseline.yaml
+
+# 评估：固定 3 种子 × 10 回合；checkpoint 需按实际训练输出填写
+eval:
+  script: scripts/eval_act.py
+  args:
+    # 必填：训练产物路径，例如 ${OUTPUTS_DIR}/act_push_cube_full/checkpoints/004000
+    checkpoint: ${OUTPUTS_DIR}/act_push_cube_full/checkpoints/004000
+    # 随机种子列表，建议保持 3 个以保证与历史结果可比
+    seeds: [100, 200, 300]
+    # 每种子回合数，>=10 才有统计意义
+    episodes-per-seed: 10
+    # 单回合最大步数，环境上限 50
+    max-steps: 50
+    out: data/eval_act_metrics.json
+    # 录制成功回合数，0 表示不录制
+    record-success: 0
+    video-dir: assets
+
+# 演示：录制 WebViewer 交互片段（需先启动 viewer）
+demo:
+  script: scripts/record_demo.py
+  env:
+    MUJOCO_MODEL_PATH: ${MUJOCO_MODEL_PATH}
+    DEMO_OUTDIR: ${DEMO_OUTDIR}
+    WEBVIEWER_URL: ${WEBVIEWER_URL}
+  args: {}

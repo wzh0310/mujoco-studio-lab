@@ -1,0 +1,33 @@
+# mujoco-studio-lab 对应的 conda 环境（与容器实测一致）
+# 创建：conda env create -f environment.yml
+# 激活：conda activate mujoco
+name: mujoco
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12.16
+  - pip
+  - pip:
+      # PyTorch 需匹配 CUDA 12.4，若索引不可达可改用 conda 的 pytorch::pytorch
+      - --extra-index-url https://download.pytorch.org/whl/cu124
+      - torch==2.6.0+cu124
+      - torchvision==0.21.0+cu124
+      - mujoco==4.0.1
+      - gymnasium==1.4.0
+      - stable-baselines3[extra]==2.9.2
+      - numpy==2.5.5
+      - scipy==1.18.1
+      - sympy==1.14.0
+      - opencv-python==5.1.0.95
+      - pillow==13.0.0
+      - matplotlib==3.11.2
+      - pandas==3.1.1
+      - pyyaml==6.0.3
+      - tqdm==4.70.1
+      - tensorboard==2.21.0
+      - wandb==0.31.0
+      - huggingface-hub==2.4.0
+      - safetensors==0.8.0
+      - click==8.5.1
+      - rich==15.0.0

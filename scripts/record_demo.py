@@ -4,9 +4,12 @@ import re
 import time
 from playwright.async_api import async_playwright
 
-URL = "http://127.0.0.1:8081/"
-MODEL = "/data/wzh/robot/mujoco-studio-lab/model.xml"
-OUTDIR = "/data/wzh/robot/mujoco-studio-lab/assets"
+REPO = os.environ.get(
+    "STUDIO_LAB_ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+)
+URL = os.environ.get("WEBVIEWER_URL", "http://127.0.0.1:8081/")
+MODEL = os.environ.get("MUJOCO_MODEL_PATH", os.path.join(REPO, "model.xml"))
+OUTDIR = os.environ.get("DEMO_OUTDIR", os.path.join(REPO, "assets"))
 VIDEO_TMP = "/tmp/mj_video"
 SHOT_BEFORE = OUTDIR + "/shot_before.png"
 SHOT_AFTER = OUTDIR + "/shot_after.png"

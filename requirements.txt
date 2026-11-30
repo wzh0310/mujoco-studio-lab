@@ -1,0 +1,44 @@
+# mujoco-studio-lab —— mujoco conda 环境依赖清单
+# 依据容器内 /opt/miniconda3/envs/mujoco 实测版本逐项锁定。
+# Python 3.12.16 / CUDA 12.4（驱动 550.107.02）。
+#
+# 安装（在容器或任意 Python 3.12 环境）：
+#   pip install --index-url https://download.pytorch.org/whl/cu124 \
+#       torch==2.6.0+cu124 torchvision==0.21.0+cu124
+#   pip install -r requirements.txt
+# 或直接创建同名环境：conda env create -f environment.yml
+
+# ---- 仿真与强化学习基座 ----
+mujoco==4.0.1
+gymnasium==1.4.0
+stable-baselines3[extra]==2.9.2
+
+# ---- 张量计算（需先按上面的 PyTorch 源安装）----
+torch==2.6.0+cu124
+torchvision==0.21.0+cu124
+numpy==2.5.5
+scipy==1.18.1
+sympy==1.14.0
+
+# ---- 视觉 / 绘图 / 数据 ----
+opencv-python==5.1.0.95
+pillow==13.0.0
+matplotlib==3.11.2
+pandas==3.1.1
+
+# ---- 工程工具 ----
+pyyaml==6.0.3
+tqdm==4.70.1
+tensorboard==2.21.0
+wandb==0.31.0
+huggingface-hub==2.4.0
+safetensors==0.8.0
+click==8.5.1
+rich==15.0.0
+
+# 说明
+# 1) 本仓库的 LeRobot ACT 训练脚本（scripts/train_act_push_cube.py 等）实际运行在
+#    兄弟仓库 embodied-policy-zoo 对应的 lerobot 环境，依赖见该仓 requirements.txt；
+#    本文件覆盖本仓绝大多数仿真、采集、评估与 SB3 训练脚本。
+# 2) MuJoCo 渲染需系统级 OpenGL 后端：离屏评估用 MUJOCO_GL=egl，
+#    可视化用 MUJOCO_GL=glfw；WebViewer 相关系统依赖见 scripts/start_webviewer.sh。

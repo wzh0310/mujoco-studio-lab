@@ -18,7 +18,7 @@ import sys
 
 # 把 mujoco-studio-lab 仓库根加入 sys.path，使 envs/lerobot_push_cube_env 可导入
 STUDIO_LAB = os.environ.get(
-    "STUDIO_LAB_ROOT", "/data/wzh/robot/mujoco-studio-lab"
+    "STUDIO_LAB_ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 )
 if STUDIO_LAB not in sys.path:
     sys.path.insert(0, STUDIO_LAB)
