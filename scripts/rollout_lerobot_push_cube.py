@@ -7,6 +7,7 @@ Run in the `lerobot` conda environment.  Produces (in the container repo):
   assets/eval_random_rollout.mp4   - evaluation video of one full episode
   data/eval_rollout_metrics.json   - reward/success metrics from LeRobot rollout
 """
+
 import json
 import os
 import sys
@@ -23,7 +24,9 @@ import lerobot_push_cube_env as lc  # noqa: E402
 from lerobot.envs import make_env, make_env_config  # noqa: E402
 from lerobot.processor import PolicyProcessorPipeline  # noqa: E402
 from lerobot.processor.converters import (  # noqa: E402
-    policy_action_to_transition, transition_to_policy_action)
+    policy_action_to_transition,
+    transition_to_policy_action,
+)
 from lerobot.utils.io_utils import write_video  # noqa: E402
 from lerobot.scripts.lerobot_eval import rollout  # noqa: E402
 
@@ -52,7 +55,7 @@ class RandomPolicy(torch.nn.Module):
                 b = v.shape[0]
                 break
         action = torch.zeros((b, self.action_dim), dtype=torch.float32)
-        action[:, 0] = 0.6 + 0.2 * torch.randn(b)   # push +x toward target
+        action[:, 0] = 0.6 + 0.2 * torch.randn(b)  # push +x toward target
         action[:, 1] = 0.1 * torch.randn(b)
         action[:, 2] = 0.1 * torch.randn(b)
         return {"action": action}
@@ -68,9 +71,14 @@ def main():
     envs = make_env(cfg, n_envs=1)
     first = next(v for g in envs.values() for v in g.values())
     descriptor = getattr(first, "descriptor", None)
-    print("    descriptor fps:", descriptor.fps if descriptor else "n/a",
-          "| action:", tuple(descriptor.action_feature.shape) if descriptor else "n/a",
-          "| features:", [f.name for f in descriptor.features] if descriptor else "n/a")
+    print(
+        "    descriptor fps:",
+        descriptor.fps if descriptor else "n/a",
+        "| action:",
+        tuple(descriptor.action_feature.shape) if descriptor else "n/a",
+        "| features:",
+        [f.name for f in descriptor.features] if descriptor else "n/a",
+    )
 
     # Identity processors (random policy needs no normalization).  The policy
     # postprocessor must use the tensor converters that rollout expects.
@@ -92,8 +100,7 @@ def main():
         try:
             rendered = vec_env.call("render")
         except Exception:
-            rendered = tuple(vec_env.envs[i].render()
-                             for i in range(vec_env.num_envs))
+            rendered = tuple(vec_env.envs[i].render() for i in range(vec_env.num_envs))
         for frame in rendered:
             frames.append(np.ascontiguousarray(frame, dtype=np.uint8))
 

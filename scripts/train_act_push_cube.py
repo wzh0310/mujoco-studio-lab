@@ -13,6 +13,7 @@
   python scripts/train_act_push_cube.py --config_path=configs/act_push_cube.yaml
 命令行参数原样透传给 lerobot.scripts.lerobot_train.main()（draccus 解析 sys.argv）。
 """
+
 import os
 import sys
 

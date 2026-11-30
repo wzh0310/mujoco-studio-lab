@@ -16,6 +16,7 @@ Run (in the `mujoco` conda env):
 Then open http://localhost:8080 in a browser. Edit `model.xml` (e.g. the
 sphere's rgba) and save -- the page reloads automatically (hot reload).
 """
+
 import math
 
 from mujoco.studio import messages, plugin

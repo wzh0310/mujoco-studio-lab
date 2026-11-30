@@ -15,6 +15,7 @@ Checks:
 
 Exit code 0 iff all hard invariants pass. Prints a JSON report at the end.
 """
+
 import os
 import sys
 import json
@@ -70,12 +71,18 @@ def run_episodes(env, n=10):
                         if hold >= cd.HOLD_STEPS:
                             break
                     else:
-                        dx = max(min(cd.STEP_MAX, cd.MOCAP_HIGH[0] -
-                                     d.mocap_pos[0][0]), 0.0)
-                        dy = float(np.clip(0.5 * (TARGET_XY[1] -
-                                                  d.mocap_pos[0][1]), -0.002, 0.002))
+                        dx = max(
+                            min(cd.STEP_MAX, cd.MOCAP_HIGH[0] - d.mocap_pos[0][0]), 0.0
+                        )
+                        dy = float(
+                            np.clip(
+                                0.5 * (TARGET_XY[1] - d.mocap_pos[0][1]), -0.002, 0.002
+                            )
+                        )
                         a3 = np.array([dx, dy, 0.0])
-                obs, _, _, _, _ = env.step(np.concatenate([a3, [0.0]]).astype(np.float32))
+                obs, _, _, _, _ = env.step(
+                    np.concatenate([a3, [0.0]]).astype(np.float32)
+                )
                 steps += 1
                 if not (np.all(np.isfinite(d.qpos)) and np.all(np.isfinite(d.qvel))):
                     ep_nan += 1
@@ -88,19 +95,31 @@ def run_episodes(env, n=10):
                 tgt = d.mocap_pos[0].copy()
 
             final_dist = float(np.linalg.norm(d.xpos[env._cube_body][:2] - TARGET_XY))
-            eps.append({"ep": ep, "steps": steps, "final_dist": round(final_dist, 4),
-                        "success": bool(final_dist < 0.03), "nan": ep_nan,
-                        "black": ep_black,
-                        "pen": {k: round(v, 4) for k, v in ep_pen.items()}})
+            eps.append(
+                {
+                    "ep": ep,
+                    "steps": steps,
+                    "final_dist": round(final_dist, 4),
+                    "success": bool(final_dist < 0.03),
+                    "nan": ep_nan,
+                    "black": ep_black,
+                    "pen": {k: round(v, 4) for k, v in ep_pen.items()},
+                }
+            )
             total_frames += steps
             nan_steps += ep_nan
             black_frames += ep_black
         except Exception as exc:  # noqa: BLE001
             crashes.append({"ep": ep, "error": repr(exc)})
 
-    return {"episodes": eps, "crashes": crashes, "total_frames": total_frames,
-            "nan_steps": nan_steps, "black_frames": black_frames,
-            "worst_penetration": {k: round(v, 4) for k, v in worst_pen.items()}}
+    return {
+        "episodes": eps,
+        "crashes": crashes,
+        "total_frames": total_frames,
+        "nan_steps": nan_steps,
+        "black_frames": black_frames,
+        "worst_penetration": {k: round(v, 4) for k, v in worst_pen.items()},
+    }
 
 
 def main():
@@ -116,34 +135,50 @@ def main():
         # a small expert batch here so check B always runs and the stress test
         # is self-contained / reproducible straight from a clean checkout.
         # (The full 5-episode LeRobot dataset is committed separately.)
-        print("[stress] raw_demos.npz not found; generating a small expert "
-              "batch for the alignment check...")
+        print(
+            "[stress] raw_demos.npz not found; generating a small expert "
+            "batch for the alignment check..."
+        )
         cd.stage_gen(episodes=2, select=1)
     if os.path.exists(raw_path):
         raw = np.load(raw_path, allow_pickle=False)
         report["B_alignment"] = uv.check_episode_alignment(
-            raw["images"], raw["actions"], raw["states"],
-            raw["episode_lengths"], int(raw["fps"]), dt)
+            raw["images"],
+            raw["actions"],
+            raw["states"],
+            raw["episode_lengths"],
+            int(raw["fps"]),
+            dt,
+        )
 
     env2 = PushCubeEnv(image_obs=False, max_episode_steps=50)
     samples = []
     for s in range(20):
         env2.reset(seed=s)
-        samples.append(np.concatenate([
-            env2.data.xpos[env2._cube_body],
-            env2.data.xpos[env2._hand_body],
-            env2.data.qpos.copy(),
-        ]))
+        samples.append(
+            np.concatenate(
+                [
+                    env2.data.xpos[env2._cube_body],
+                    env2.data.xpos[env2._hand_body],
+                    env2.data.qpos.copy(),
+                ]
+            )
+        )
     env2.close()
     samples = np.array(samples)
-    report["C_reset"] = {"n_resets": len(samples),
-                         "max_dev": float(np.abs(samples - samples.mean(0)).max())}
+    report["C_reset"] = {
+        "n_resets": len(samples),
+        "max_dev": float(np.abs(samples - samples.mean(0)).max()),
+    }
 
     a = report["A_rollouts"]
-    hard_ok = (not a["crashes"] and a["nan_steps"] == 0 and
-               a["black_frames"] == 0 and
-               report.get("B_alignment", {}).get("lengths_match", False) and
-               report["C_reset"]["max_dev"] < 1e-5)
+    hard_ok = (
+        not a["crashes"]
+        and a["nan_steps"] == 0
+        and a["black_frames"] == 0
+        and report.get("B_alignment", {}).get("lengths_match", False)
+        and report["C_reset"]["max_dev"] < 1e-5
+    )
     report["PASS"] = bool(hard_ok)
 
     print("===== STRESS REPORT =====")

@@ -2,6 +2,7 @@ import asyncio
 import os
 import re
 import time
+
 from playwright.async_api import async_playwright
 
 REPO = os.environ.get(
@@ -22,12 +23,18 @@ def set_rgba(blue_value):
     """Rewrite the sphere rgba blue component in model.xml."""
     with open(MODEL, "r") as f:
         txt = f.read()
-    new = re.sub(r'(<geom name="sphere"[^>]*rgba="0\.2 0\.6 )[0-9.]+( 1")',
-                 r'\g<1>' + str(blue_value) + r'\g<2>', txt)
+    new = re.sub(
+        r'(<geom name="sphere"[^>]*rgba="0\.2 0\.6 )[0-9.]+( 1")',
+        r"\g<1>" + str(blue_value) + r"\g<2>",
+        txt,
+    )
     if new == txt:
         # fallback: any rgba with 0.2 0.6 X 1
-        new = re.sub(r'(rgba="0\.2 0\.6 )[0-9.]+( 1")',
-                     r'\g<1>' + str(blue_value) + r'\g<2>', txt)
+        new = re.sub(
+            r'(rgba="0\.2 0\.6 )[0-9.]+( 1")',
+            r"\g<1>" + str(blue_value) + r"\g<2>",
+            txt,
+        )
     with open(MODEL, "w") as f:
         f.write(new)
     print("set rgba blue ->", blue_value, "changed=", new != txt, flush=True)
@@ -39,9 +46,13 @@ async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(
             headless=True,
-            args=["--no-sandbox", "--disable-gpu-sandbox",
-                  "--use-gl=angle", "--use-angle=swiftshader",
-                  "--enable-unsafe-swiftshader"],
+            args=[
+                "--no-sandbox",
+                "--disable-gpu-sandbox",
+                "--use-gl=angle",
+                "--use-angle=swiftshader",
+                "--enable-unsafe-swiftshader",
+            ],
         )
         ctx = await browser.new_context(
             viewport={"width": 1280, "height": 800},
@@ -52,7 +63,7 @@ async def main():
         print("opening viewer...", flush=True)
         await page.goto(URL, wait_until="domcontentloaded", timeout=30000)
         await page.wait_for_selector("#canvas", timeout=20000)
-        await page.wait_for_timeout(3500)   # let websocket stream + render settle
+        await page.wait_for_timeout(3500)  # let websocket stream + render settle
         print("rendered. title:", await page.title(), flush=True)
 
         # screenshot BEFORE (sphere blue=0.3 -> greenish)
@@ -75,7 +86,7 @@ async def main():
         # trigger hot reload: change rgba blue 0.3 -> 1.0
         set_rgba(1.0)
         print("waiting for hot reload...", flush=True)
-        await page.wait_for_timeout(4500)   # page auto-reloads on MJCF change
+        await page.wait_for_timeout(4500)  # page auto-reloads on MJCF change
         await page.screenshot(path=SHOT_AFTER)
         print("shot after saved", flush=True)
 
@@ -86,12 +97,13 @@ async def main():
         elapsed = time.time() - t0
         print("elapsed before close: %.2fs" % elapsed, flush=True)
         video = page.video
-        await ctx.close()      # finalizes video
+        await ctx.close()  # finalizes video
         await browser.close()
         if video:
             vpath = await video.path()
             print("VIDEO_PATH=" + str(vpath), flush=True)
 
     print("DONE total %.2fs" % (time.time() - t0), flush=True)
+
 
 asyncio.run(main())

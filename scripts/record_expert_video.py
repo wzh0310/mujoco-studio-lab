@@ -19,6 +19,7 @@ Outputs (all under assets/):
     camera_observation.png   top_cam 224x224 observation, mid-push
     goal_reached.png         top_cam close shot, cube on the red target
 """
+
 import os
 import subprocess
 import sys
@@ -30,7 +31,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, REPO)
 sys.path.insert(0, os.path.join(REPO, "envs"))
 from push_cube_env import PushCubeEnv, HOME_POS, TARGET_XY  # noqa: E402
-from utils.vision import save_png                            # noqa: E402
+from utils.vision import save_png  # noqa: E402
 
 # ---- expert constants (identical to collect_demos.py, proven to succeed) ----
 PUSH_Z = 0.86
@@ -44,7 +45,7 @@ MOCAP_HIGH = np.array([0.85, 0.25, 1.15])
 
 FPS = 24
 DURATION_S = 10
-N_FRAMES = FPS * DURATION_S            # 240 frames -> exactly 10s
+N_FRAMES = FPS * DURATION_S  # 240 frames -> exactly 10s
 VIDEO_W, VIDEO_H = 640, 480
 
 ASSETS = os.path.join(REPO, "assets")
@@ -95,13 +96,13 @@ def run_expert(seed):
                     break
             else:
                 dx = max(min(STEP_MAX, MOCAP_HIGH[0] - d.mocap_pos[0][0]), 0.0)
-                dy = float(np.clip(0.5 * (TARGET_XY[1] - d.mocap_pos[0][1]),
-                                   -0.002, 0.002))
+                dy = float(
+                    np.clip(0.5 * (TARGET_XY[1] - d.mocap_pos[0][1]), -0.002, 0.002)
+                )
                 a3 = np.array([dx, dy, 0.0])
         action = np.concatenate([a3, [0.0]]).astype(np.float32)
         env.step(action)
-        states.append((d.qpos.copy(), d.mocap_pos[0].copy(),
-                       d.mocap_quat[0].copy()))
+        states.append((d.qpos.copy(), d.mocap_pos[0].copy(), d.mocap_quat[0].copy()))
         tgt = d.mocap_pos[0].copy()
 
     final = d.xpos[cube]
@@ -143,12 +144,14 @@ def main():
     os.makedirs(TMP_FRAMES, exist_ok=True)
 
     # 1. obtain a successful expert trajectory (try a few seeds)
-    best = None       # strictly successful
-    closest = None    # fallback: smallest final distance seen
+    best = None  # strictly successful
+    closest = None  # fallback: smallest final distance seen
     for seed in range(6):
         states, dist, ok = run_expert(seed)
-        print(f"[expert] seed={seed} states={len(states)} "
-              f"final_dist={dist:.3f} success={ok}")
+        print(
+            f"[expert] seed={seed} states={len(states)} "
+            f"final_dist={dist:.3f} success={ok}"
+        )
         if closest is None or dist < closest[1]:
             closest = (states, dist, seed)
         if ok and (best is None or dist < best[1]):
@@ -180,15 +183,36 @@ def main():
     # 3. render all frames with global_cam (whole arm visible) -> mp4 via pipe
     r_global = mujoco.Renderer(m, height=VIDEO_H, width=VIDEO_W)
     ffmpeg = [
-        "ffmpeg", "-y", "-loglevel", "error",
-        "-f", "rawvideo", "-pix_fmt", "rgb24",
-        "-s", f"{VIDEO_W}x{VIDEO_H}", "-r", str(FPS),
-        "-i", "-", "-an", "-c:v", "libx264", "-preset", "medium",
-        "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        "ffmpeg",
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{VIDEO_W}x{VIDEO_H}",
+        "-r",
+        str(FPS),
+        "-i",
+        "-",
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "medium",
+        "-crf",
+        "20",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
         os.path.join(ASSETS, "expert_push_demo.mp4"),
     ]
-    proc = subprocess.Popen(ffmpeg, stdin=subprocess.PIPE,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    proc = subprocess.Popen(
+        ffmpeg, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
+    )
     shot_overview_saved = False
     for f, s in enumerate(idx):
         q, mp, mq = interpolate_state(states, s)
@@ -231,13 +255,21 @@ def main():
 
     # 5. lightweight GIF preview for README (downscaled, lower fps)
     gif = os.path.join(ASSETS, "expert_push_demo.gif")
-    subprocess.run([
-        "ffmpeg", "-y", "-loglevel", "error",
-        "-i", os.path.join(ASSETS, "expert_push_demo.mp4"),
-        "-vf", "fps=10,scale=480:-1:flags=lanczos,split[s0][s1];"
-               "[s0]palettegen[p];[s1][p]paletteuse",
-        gif,
-    ], check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-i",
+            os.path.join(ASSETS, "expert_push_demo.mp4"),
+            "-vf",
+            "fps=10,scale=480:-1:flags=lanczos,split[s0][s1];"
+            "[s0]palettegen[p];[s1][p]paletteuse",
+            gif,
+        ],
+        check=True,
+    )
     print("[render] gif done ->", gif)
 
     print("RECORD EXPERT VIDEO DONE")

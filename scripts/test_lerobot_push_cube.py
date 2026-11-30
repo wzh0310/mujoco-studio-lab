@@ -8,6 +8,7 @@ Run in the `lerobot` conda environment.  Verifies:
   4. render() returns an RGB frame; close() releases resources.
   5. LeRobot native vector env (make_env) produces canonical observations.
 """
+
 import os
 import sys
 
@@ -25,6 +26,7 @@ OBS_STATE = "observation.state"
 print("=" * 60)
 print("[1] gym registry")
 import gymnasium as gym  # noqa: E402
+
 assert lc.GYM_ID in gym.registry, "canonical env not registered"
 assert lc.RAW_GYM_ID in gym.registry, "raw env not registered"
 print("    registered:", lc.GYM_ID, "|", lc.RAW_GYM_ID)
@@ -35,8 +37,14 @@ assert OBS_IMG in obs and OBS_STATE in obs, f"keys: {list(obs)}"
 assert obs[OBS_IMG].shape == (224, 224, 3) and obs[OBS_IMG].dtype == np.uint8
 assert obs[OBS_STATE].shape == (13,) and obs[OBS_STATE].dtype == np.float32
 print("    reset keys:", sorted(obs.keys()))
-print("    image", obs[OBS_IMG].shape, obs[OBS_IMG].dtype,
-      "state", obs[OBS_STATE].shape, obs[OBS_STATE].dtype)
+print(
+    "    image",
+    obs[OBS_IMG].shape,
+    obs[OBS_IMG].dtype,
+    "state",
+    obs[OBS_STATE].shape,
+    obs[OBS_STATE].dtype,
+)
 
 print("=" * 60)
 print("[2] 10 random steps (normalized actions)")
@@ -47,9 +55,11 @@ for t in range(10):
     assert obs[OBS_STATE].shape == (13,)
     assert np.isfinite(reward), f"non-finite reward at step {t}"
     assert "raw_action" in info, "denorm info missing"
-    print(f"    step {t:2d}: reward={reward:+.3f} term={int(term)} "
-          f"trunc={int(trunc)} dist={info.get('cube_target_dist', float('nan')):.3f} "
-          f"raw_a={np.round(info['raw_action'], 4)}")
+    print(
+        f"    step {t:2d}: reward={reward:+.3f} term={int(term)} "
+        f"trunc={int(trunc)} dist={info.get('cube_target_dist', float('nan')):.3f} "
+        f"raw_a={np.round(info['raw_action'], 4)}"
+    )
     if term or trunc:
         obs, info = env.reset(seed=t + 1)
 
@@ -72,13 +82,18 @@ print("    vector obs keys:", sorted(vec_obs.keys()))
 assert OBS_IMG in vec_obs and OBS_STATE in vec_obs
 assert vec_obs[OBS_IMG].shape == (1, 224, 224, 3)
 assert vec_obs[OBS_STATE].shape == (1, 13)
-print("    image", vec_obs[OBS_IMG].shape, vec_obs[OBS_IMG].dtype,
-      "state", vec_obs[OBS_STATE].shape, vec_obs[OBS_STATE].dtype)
+print(
+    "    image",
+    vec_obs[OBS_IMG].shape,
+    vec_obs[OBS_IMG].dtype,
+    "state",
+    vec_obs[OBS_STATE].shape,
+    vec_obs[OBS_STATE].dtype,
+)
 
 act = np.zeros((1, 4), dtype=np.float32)
 vec_obs, reward, term, trunc, info = first.step(act)
-print("    vector step: reward", np.round(reward, 3),
-      "term", term, "trunc", trunc)
+print("    vector step: reward", np.round(reward, 3), "term", term, "trunc", trunc)
 assert reward.shape == (1,)
 first.close()
 print("=" * 60)

@@ -8,6 +8,7 @@ The legacy ``envs.lerobot_push_cube_env`` module additionally registers the
 namespaced ``gym_push_cube/PushCube-v0`` and ``gym_push_cube_raw/PushCube-v0``
 ids used by the LeRobot integration; those are intentionally left untouched.
 """
+
 import gymnasium as gym
 
 from .push_cube_env import PushCubeEnv  # noqa: F401
@@ -27,4 +28,4 @@ def _register():
 
 _register()
 
-__all__ = ['PushCubeEnv', 'GYM_ID']
+__all__ = ["PushCubeEnv", "GYM_ID"]

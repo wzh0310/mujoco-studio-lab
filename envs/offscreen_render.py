@@ -15,26 +15,35 @@ Physics is NEVER changed: the environment keeps simulating the full scene;
 this module only renders pictures. Output layout follows SB3 CNN convention
 (CHW, normalized [0,1]); pass ``chw=False`` / ``normalize=False`` for HWC uint8.
 """
+
 import os
 
 import mujoco
 import numpy as np
 
-LITE_XML = os.path.join(os.path.dirname(__file__), '..', 'assets', 'scenes',
-                        'push_cube_lite.xml')
+LITE_XML = os.path.join(
+    os.path.dirname(__file__), "..", "assets", "scenes", "push_cube_lite.xml"
+)
 
 # (height, width, grayscale)
 PRESETS = {
-    'train': (84, 84, True),
-    'demo': (224, 224, False),
+    "train": (84, 84, True),
+    "demo": (224, 224, False),
 }
 
 
 class OffscreenRenderer:
     """Reusable offscreen renderer with a fast proxy and a faithful full path."""
 
-    def __init__(self, full_model, full_data, cube_body, hand_body,
-                 lite_xml=LITE_XML, disable_shadow=True):
+    def __init__(
+        self,
+        full_model,
+        full_data,
+        cube_body,
+        hand_body,
+        lite_xml=LITE_XML,
+        disable_shadow=True,
+    ):
         self.full_model = full_model
         self.full_data = full_data
         self.cube_body = cube_body
@@ -62,8 +71,8 @@ class OffscreenRenderer:
             for i in range(self.lite_model.nlight):
                 self.lite_model.light_castshadow[i] = 0
         self._lite_cube_qadr = self.lite_model.jnt_qposadr[
-            mujoco.mj_name2id(self.lite_model, mujoco.mjtObj.mjOBJ_JOINT,
-                              'cube_free')]
+            mujoco.mj_name2id(self.lite_model, mujoco.mjtObj.mjOBJ_JOINT, "cube_free")
+        ]
 
     def _ensure_init(self):
         if self._full is not None:
@@ -79,23 +88,25 @@ class OffscreenRenderer:
         physics scene: target location, key light intensity and surface colours.
         """
         self._ensure_model()
-        target_xy = scene.get('target_xy')
+        target_xy = scene.get("target_xy")
         if target_xy is not None:
-            tid = mujoco.mj_name2id(self.lite_model, mujoco.mjtObj.mjOBJ_BODY,
-                                    'target')
+            tid = mujoco.mj_name2id(self.lite_model, mujoco.mjtObj.mjOBJ_BODY, "target")
             self.lite_model.body_pos[tid, 0] = float(target_xy[0])
             self.lite_model.body_pos[tid, 1] = float(target_xy[1])
-        light = scene.get('light_rgb')
+        light = scene.get("light_rgb")
         if light is not None:
             self.lite_model.light_diffuse[0, :3] = np.asarray(light, dtype=np.float64)
-        for mat_name, key in (('table_top_mat', 'table_rgba'),
-                              ('cube_mat', 'cube_rgba'),
-                              ('target_mat', 'target_rgba')):
+        for mat_name, key in (
+            ("table_top_mat", "table_rgba"),
+            ("cube_mat", "cube_rgba"),
+            ("target_mat", "target_rgba"),
+        ):
             rgba = scene.get(key)
             if rgba is None:
                 continue
-            mid = mujoco.mj_name2id(self.lite_model, mujoco.mjtObj.mjOBJ_MATERIAL,
-                                    mat_name)
+            mid = mujoco.mj_name2id(
+                self.lite_model, mujoco.mjtObj.mjOBJ_MATERIAL, mat_name
+            )
             if mid >= 0:
                 self.lite_model.mat_rgba[mid] = np.asarray(rgba, dtype=np.float64)
 
@@ -104,20 +115,19 @@ class OffscreenRenderer:
         cpos = self.full_data.xpos[self.cube_body]
         cquat = self.full_data.xquat[self.cube_body]
         q = self._lite_cube_qadr
-        self.lite_data.qpos[q:q + 3] = cpos
-        self.lite_data.qpos[q + 3:q + 7] = cquat
+        self.lite_data.qpos[q : q + 3] = cpos
+        self.lite_data.qpos[q + 3 : q + 7] = cquat
         self.lite_data.mocap_pos[0] = self.full_data.xpos[self.hand_body]
         mujoco.mj_forward(self.lite_model, self.lite_data)
 
     @staticmethod
     def _postprocess(img, gray, normalize, chw):
         if gray:
-            img = (0.299 * img[..., 0] + 0.587 * img[..., 1] +
-                   0.114 * img[..., 2])
+            img = 0.299 * img[..., 0] + 0.587 * img[..., 1] + 0.114 * img[..., 2]
         if normalize:
             img = img.astype(np.float32) / 255.0
             if gray:
-                img = img[None, ...]          # (1, H, W)
+                img = img[None, ...]  # (1, H, W)
             else:
                 img = np.transpose(img, (2, 0, 1))  # (3, H, W)
         elif chw:
@@ -127,8 +137,16 @@ class OffscreenRenderer:
                 img = np.transpose(img, (2, 0, 1))
         return img
 
-    def get_rgb_image(self, preset='train', camera='top_cam', size=None,
-                      gray=None, chw=True, normalize=True, sync=True):
+    def get_rgb_image(
+        self,
+        preset="train",
+        camera="top_cam",
+        size=None,
+        gray=None,
+        chw=True,
+        normalize=True,
+        sync=True,
+    ):
         """Capture one offscreen RGB observation.
 
         Args:
@@ -147,7 +165,7 @@ class OffscreenRenderer:
         h, w, g = PRESETS[preset]
         if gray is not None:
             g = gray
-        if preset == 'train':
+        if preset == "train":
             if sync:
                 self._sync_lite()
             self._lite.update_scene(self.lite_data, camera=camera)
@@ -159,12 +177,21 @@ class OffscreenRenderer:
 
     # Convenience aliases ----------------------------------------------------
     def get_train_image(self, **kwargs):
-        return self.get_rgb_image(preset='train', **kwargs)
+        """渲染训练口径的 top_cam 离屏观测。
+
+        Returns:
+            np.ndarray: uint8 RGB 图像，形状 (84, 84, 3)。"""
+        return self.get_rgb_image(preset="train", **kwargs)
 
     def get_demo_image(self, **kwargs):
-        return self.get_rgb_image(preset='demo', **kwargs)
+        """渲染演示口径的相机图像（分辨率高于训练口径）。
+
+        Returns:
+            np.ndarray: uint8 RGB 图像。"""
+        return self.get_rgb_image(preset="demo", **kwargs)
 
     def close(self):
+        """关闭 OpenGL 上下文并释放帧缓冲资源。"""
         if self._full is not None:
             self._full.close()
         if self._lite is not None:

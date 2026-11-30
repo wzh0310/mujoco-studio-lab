@@ -16,6 +16,7 @@ What it does (keeps the v3 layout that LeRobotDataset can load natively):
 The v3 data/videos layout and episode numbering are left untouched, so
 `LeRobotDataset(repo_id, root=...)` still loads the dataset natively.
 """
+
 import glob
 import json
 import os
@@ -23,7 +24,9 @@ import os
 import numpy as np
 import pandas as pd
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data", "push_cube_demos"))
+ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "data", "push_cube_demos")
+)
 META = os.path.join(ROOT, "meta")
 
 
@@ -34,19 +37,33 @@ def main():
     # 1. standalone features definition (aligned with info.json features)
     features = info["features"]
     with open(os.path.join(META, "features.json"), "w") as f:
-        json.dump({
-            "observation": {
-                "image": {"key": "observation.images.main", "dtype": features["observation.images.main"]["dtype"],
-                          "shape": features["observation.images.main"]["shape"]},
-                "state": {"key": "observation.state", "dtype": features["observation.state"]["dtype"],
-                          "shape": features["observation.state"]["shape"],
-                          "names": features["observation.state"]["names"]},
+        json.dump(
+            {
+                "observation": {
+                    "image": {
+                        "key": "observation.images.main",
+                        "dtype": features["observation.images.main"]["dtype"],
+                        "shape": features["observation.images.main"]["shape"],
+                    },
+                    "state": {
+                        "key": "observation.state",
+                        "dtype": features["observation.state"]["dtype"],
+                        "shape": features["observation.state"]["shape"],
+                        "names": features["observation.state"]["names"],
+                    },
+                },
+                "action": {
+                    "key": "action",
+                    "dtype": features["action"]["dtype"],
+                    "shape": features["action"]["shape"],
+                    "names": features["action"]["names"],
+                },
+                "episode_index": {"dtype": features["episode_index"]["dtype"]},
+                "_source": "mirrors info.json['features'] (LeRobot v3 native schema)",
             },
-            "action": {"key": "action", "dtype": features["action"]["dtype"],
-                       "shape": features["action"]["shape"], "names": features["action"]["names"]},
-            "episode_index": {"dtype": features["episode_index"]["dtype"]},
-            "_source": "mirrors info.json['features'] (LeRobot v3 native schema)",
-        }, f, indent=2)
+            f,
+            indent=2,
+        )
     print("[prepare] wrote meta/features.json")
 
     # 2. recompute action/state statistics from the actual parquet rows
@@ -62,7 +79,9 @@ def main():
             "min": [round(float(x), 6) for x in arr.min(0)],
             "max": [round(float(x), 6) for x in arr.max(0)],
         }
-        print("[prepare] %s mean=%s std=%s" % (key, stats[key]["mean"], stats[key]["std"]))
+        print(
+            "[prepare] %s mean=%s std=%s" % (key, stats[key]["mean"], stats[key]["std"])
+        )
     with open(os.path.join(META, "stats.json"), "w") as f:
         json.dump(stats, f, indent=2)
     print("[prepare] wrote meta/stats.json")
@@ -73,8 +92,10 @@ def main():
     info["splits"] = {"train": "0:%d" % n_train, "val": "%d:%d" % (n_train, n_ep)}
     with open(os.path.join(META, "info.json"), "w") as f:
         json.dump(info, f, indent=2)
-    print("[prepare] info.json splits=%s (train %d ep / val %d ep)" % (
-        info["splits"], n_train, n_ep - n_train))
+    print(
+        "[prepare] info.json splits=%s (train %d ep / val %d ep)"
+        % (info["splits"], n_train, n_ep - n_train)
+    )
     print("PREPARE DATASET DONE")
 
 

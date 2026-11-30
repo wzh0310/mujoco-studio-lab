@@ -4,6 +4,7 @@
 Kept dependency-free (only numpy + stdlib) so it works in the `mujoco` conda
 env where PIL/cv2 are not installed. Used by stress tests and demo rendering.
 """
+
 import struct
 import zlib
 
@@ -24,12 +25,15 @@ def save_png(path, rgb):
     if rgb.dtype != np.uint8:
         rgb = np.clip(rgb, 0, 255).astype(np.uint8)
     h, w, _ = rgb.shape
-    raw = b"".join(b"\x00" + np.ascontiguousarray(rgb[r]).tobytes()
-                   for r in range(h))
+    raw = b"".join(b"\x00" + np.ascontiguousarray(rgb[r]).tobytes() for r in range(h))
 
     def chunk(tag, payload):
-        return (struct.pack(">I", len(payload)) + tag + payload +
-                struct.pack(">I", zlib.crc32(tag + payload) & 0xffffffff))
+        return (
+            struct.pack(">I", len(payload))
+            + tag
+            + payload
+            + struct.pack(">I", zlib.crc32(tag + payload) & 0xFFFFFFFF)
+        )
 
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
     with open(path, "wb") as fh:

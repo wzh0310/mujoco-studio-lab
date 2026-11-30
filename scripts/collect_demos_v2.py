@@ -19,6 +19,7 @@ Usage:
   python scripts/collect_demos_v2.py export --raw data/raw_demos_v2.npz --out data/push_cube_demos
   python scripts/collect_demos_v2.py verify --root data/push_cube_demos
 """
+
 import argparse
 import os
 import sys
@@ -30,20 +31,23 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import collect_demos as cd  # noqa: E402  (reuse export/verify + constants)
 
 # ---- diversity ranges (metres) ---------------------------------------------
-CUBE_X_RANGE = (-0.030, 0.030)   # cube initial x offset
-CUBE_Y_RANGE = (-0.035, 0.035)   # cube initial y offset
+CUBE_X_RANGE = (-0.030, 0.030)  # cube initial x offset
+CUBE_Y_RANGE = (-0.035, 0.035)  # cube initial y offset
 ARM_XYZ_RANGE = ((-0.008, 0.008), (-0.008, 0.008), (-0.006, 0.006))  # mocap start
 
 
 def stage_gen(episodes, select, seed, out):
     import mujoco
+
     sys.path.insert(0, os.path.join(REPO, "envs"))
     from push_cube_env import PushCubeEnv, HOME_POS, TARGET_XY
 
     env = PushCubeEnv(image_obs=True, max_episode_steps=200)
     fps = int(round(1.0 / (env.model.opt.timestep * env.frame_skip)))
     print(f"[gen-v2] dt={env.model.opt.timestep} frame_skip={env.frame_skip} fps={fps}")
-    print(f"[gen-v2] cube offset x{CUBE_X_RANGE} y{CUBE_Y_RANGE}; arm offset {ARM_XYZ_RANGE}")
+    print(
+        f"[gen-v2] cube offset x{CUBE_X_RANGE} y{CUBE_Y_RANGE}; arm offset {ARM_XYZ_RANGE}"
+    )
 
     rng = np.random.default_rng(seed)
     records = []
@@ -88,8 +92,17 @@ def stage_gen(episodes, select, seed, out):
                     if hold >= cd.HOLD_STEPS:
                         break
                 else:
-                    dx = max(min(cd.STEP_MAX, cd.MOCAP_HIGH[0] - env.data.mocap_pos[0][0]), 0.0)
-                    dy = float(np.clip(0.5 * (TARGET_XY[1] - env.data.mocap_pos[0][1]), -0.002, 0.002))
+                    dx = max(
+                        min(cd.STEP_MAX, cd.MOCAP_HIGH[0] - env.data.mocap_pos[0][0]),
+                        0.0,
+                    )
+                    dy = float(
+                        np.clip(
+                            0.5 * (TARGET_XY[1] - env.data.mocap_pos[0][1]),
+                            -0.002,
+                            0.002,
+                        )
+                    )
                     a3 = np.array([dx, dy, 0.0])
             action = np.concatenate([a3, [0.0]]).astype(np.float32)
             obs, r, term, trunc, info = env.step(action)
@@ -102,14 +115,23 @@ def stage_gen(episodes, select, seed, out):
         final = env.data.xpos[env._cube_body]
         dist = float(np.linalg.norm(final[:2] - TARGET_XY))
         success = dist < 0.03
-        records.append({
-            "imgs": ep_imgs, "acts": ep_acts, "sts": ep_sts, "steps": n,
-            "dist": dist, "success": success,
-            "score": (0 if success else 1, round(dist, 4)),
-            "start": cube_start, "arm_start": start_pos,
-        })
-        print(f"[gen-v2] ep{ep:02d}: steps={n} cube=({final[0]:.3f},{final[1]:.3f}) "
-              f"start=({cube_start[0]:.3f},{cube_start[1]:.3f}) dist={dist:.3f} success={success}")
+        records.append(
+            {
+                "imgs": ep_imgs,
+                "acts": ep_acts,
+                "sts": ep_sts,
+                "steps": n,
+                "dist": dist,
+                "success": success,
+                "score": (0 if success else 1, round(dist, 4)),
+                "start": cube_start,
+                "arm_start": start_pos,
+            }
+        )
+        print(
+            f"[gen-v2] ep{ep:02d}: steps={n} cube=({final[0]:.3f},{final[1]:.3f}) "
+            f"start=({cube_start[0]:.3f},{cube_start[1]:.3f}) dist={dist:.3f} success={success}"
+        )
     env.close()
 
     records.sort(key=lambda d: d["score"])
@@ -128,7 +150,9 @@ def stage_gen(episodes, select, seed, out):
         arm_starts=np.stack([d["arm_start"] for d in selected]).astype(np.float32),
         task=cd.TASK,
     )
-    print(f"[gen-v2] saved {sum(d['steps'] for d in selected)} frames / {len(selected)} episodes -> {out}")
+    print(
+        f"[gen-v2] saved {sum(d['steps'] for d in selected)} frames / {len(selected)} episodes -> {out}"
+    )
     return out
 
 

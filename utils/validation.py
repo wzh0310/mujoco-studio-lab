@@ -4,8 +4,9 @@
 All checks are pure functions over numpy arrays or MuJoCo objects, so they can
 be unit-tested and reused by both `scripts/stress_test.py` and notebooks.
 """
-import numpy as np
+
 import mujoco
+import numpy as np
 
 
 def contact_penetrations(model, data):
@@ -17,6 +18,7 @@ def contact_penetrations(model, data):
 
     Returns a dict with keys: cube_table, arm_table, cube_finger.
     """
+
     def bid(name):
         return mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, name)
 
@@ -55,27 +57,29 @@ def check_episode_alignment(images, actions, states, lengths, fps, physics_dt):
     """
     rep = {}
     rep["lengths_match"] = (
-        len(images) == len(actions) == len(states) == int(np.sum(lengths)))
+        len(images) == len(actions) == len(states) == int(np.sum(lengths))
+    )
     rep["n_frames"] = len(images)
     rep["fps"] = int(fps)
     rep["physics_dt"] = float(physics_dt)
     rep["fps_consistent"] = abs(int(fps) - 1.0 / float(physics_dt)) < 0.6
 
     cube_cols = slice(7, 10)
-    jumps = np.linalg.norm(np.diff(np.asarray(states)[:, cube_cols], axis=0),
-                           axis=1)
+    jumps = np.linalg.norm(np.diff(np.asarray(states)[:, cube_cols], axis=0), axis=1)
     bounds = np.cumsum(np.asarray(lengths, dtype=int))[:-1]
     interior = np.ones(len(jumps), dtype=bool)
     if len(bounds):
         interior[bounds - 1] = False  # ignore episode-boundary resets
     rep["cube_max_jump_interior"] = (
-        float(jumps[interior].max()) if interior.any() else 0.0)
+        float(jumps[interior].max()) if interior.any() else 0.0
+    )
     rep["cube_mean_jump"] = float(jumps.mean()) if len(jumps) else 0.0
 
     imgs = np.asarray(images)
     if len(imgs) > 1:
-        diffs = np.abs(imgs[1:].astype(np.int16) -
-                       imgs[:-1].astype(np.int16)).mean(axis=(1, 2, 3))
+        diffs = np.abs(imgs[1:].astype(np.int16) - imgs[:-1].astype(np.int16)).mean(
+            axis=(1, 2, 3)
+        )
         idiff = diffs[interior] if len(diffs) == len(interior) else diffs
         rep["image_mean_diff_interior"] = float(idiff.mean())
     else:

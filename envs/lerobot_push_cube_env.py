@@ -42,6 +42,7 @@ Usage (LeRobot native, vectorized)::
     cfg = make_env_config("push_cube")   # requires this module imported once
     envs = make_env(cfg, n_envs=1)
 """
+
 import os
 import sys
 
@@ -56,8 +57,13 @@ if os.path.dirname(__file__) not in sys.path:
     sys.path.insert(0, os.path.dirname(__file__))
 
 from pushcube_envs.push_cube_env import (  # noqa: E402
-    PushCubeEnv, HOME_POS, HOME_QUAT, TARGET_XY,
-    IMG_SIZE, STATE_LOW, STATE_HIGH,
+    PushCubeEnv,
+    HOME_POS,
+    HOME_QUAT,
+    TARGET_XY,
+    IMG_SIZE,
+    STATE_LOW,
+    STATE_HIGH,
 )
 
 # LeRobot canonical observation keys (from lerobot.utils.constants)
@@ -65,16 +71,15 @@ OBS_IMAGES = "observation.images"
 OBS_STATE = "observation.state"
 ACTION_KEY = "action"
 
-STATS_PATH = os.path.join(
-    REPO, "data", "push_cube_demos", "meta", "stats.json"
-)
-GYM_ID = "gym_push_cube/PushCube-v0"          # canonical keys (direct use)
+STATS_PATH = os.path.join(REPO, "data", "push_cube_demos", "meta", "stats.json")
+GYM_ID = "gym_push_cube/PushCube-v0"  # canonical keys (direct use)
 RAW_GYM_ID = "gym_push_cube_raw/PushCube-v0"  # raw keys (LeRobot gym integration)
 
 
 def _load_action_stats():
     """Load per-dimension (mean, std) of the raw action from the dataset."""
     import json
+
     mean = np.array([0.018407, -0.003277, -0.001803, 0.0], dtype=np.float64)
     std = np.array([0.004908, 0.002115, 0.001364, 0.0], dtype=np.float64)
     if os.path.exists(STATS_PATH):
@@ -102,8 +107,9 @@ class PushCubeEnvWrapper(gym.Env):
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 50}
 
-    def __init__(self, normalize_action=True, max_episode_steps=50,
-                 render_mode="rgb_array"):
+    def __init__(
+        self, normalize_action=True, max_episode_steps=50, render_mode="rgb_array"
+    ):
         super().__init__()
         self.normalize_action = bool(normalize_action)
         self._sim = PushCubeEnv(
@@ -115,13 +121,15 @@ class PushCubeEnvWrapper(gym.Env):
 
         # Policy-facing spaces.  Images are uint8 HWC (LeRobot canonical obs),
         # actions are normalized to roughly [-1, 1]^4.
-        self.observation_space = spaces.Dict({
-            f"{OBS_IMAGES}.main": spaces.Box(
-                0, 255, (IMG_SIZE, IMG_SIZE, 3), dtype=np.uint8),
-            OBS_STATE: spaces.Box(STATE_LOW, STATE_HIGH, dtype=np.float32),
-        })
-        self.action_space = spaces.Box(
-            low=-1.0, high=1.0, shape=(4,), dtype=np.float32)
+        self.observation_space = spaces.Dict(
+            {
+                f"{OBS_IMAGES}.main": spaces.Box(
+                    0, 255, (IMG_SIZE, IMG_SIZE, 3), dtype=np.uint8
+                ),
+                OBS_STATE: spaces.Box(STATE_LOW, STATE_HIGH, dtype=np.float32),
+            }
+        )
+        self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(4,), dtype=np.float32)
 
         # Attributes LeRobot's rollout / descriptor logic looks for.
         self.task = "push_cube"
@@ -134,7 +142,8 @@ class PushCubeEnvWrapper(gym.Env):
         """Map the base env's obs to LeRobot canonical keys."""
         return {
             f"{OBS_IMAGES}.main": np.ascontiguousarray(
-                sim_obs["image"], dtype=np.uint8),
+                sim_obs["image"], dtype=np.uint8
+            ),
             OBS_STATE: np.asarray(sim_obs["state"], dtype=np.float32),
         }
 
@@ -143,8 +152,9 @@ class PushCubeEnvWrapper(gym.Env):
         if self.normalize_action:
             a = a * self._std + self._mean
         # clip to the *raw* bounds of the underlying simulator
-        return np.clip(a, self._sim.action_space.low,
-                       self._sim.action_space.high).astype(np.float64)
+        return np.clip(
+            a, self._sim.action_space.low, self._sim.action_space.high
+        ).astype(np.float64)
 
     # ------------------------------------------------------------- gym API
     def reset(self, *, seed=None, options=None):
@@ -159,8 +169,13 @@ class PushCubeEnvWrapper(gym.Env):
         info = dict(info)
         info.setdefault("is_success", bool(info.get("success", False)))
         info["raw_action"] = raw.copy()
-        return self._canonical(obs), float(reward), bool(terminated), \
-            bool(truncated), info
+        return (
+            self._canonical(obs),
+            float(reward),
+            bool(terminated),
+            bool(truncated),
+            info,
+        )
 
     def render(self):
         """Return the current RGB frame: uint8, (H, W, 3)."""
@@ -191,15 +206,17 @@ class _RawPushCubeGym(gym.Env):
     def __init__(self, max_episode_steps=50):
         super().__init__()
         self._sim = PushCubeEnv(
-            image_obs=True, max_episode_steps=max_episode_steps,
-            render_mode="rgb_array")
+            image_obs=True, max_episode_steps=max_episode_steps, render_mode="rgb_array"
+        )
         self._mean, self._std = _load_action_stats()
-        self.observation_space = spaces.Dict({
-            "pixels": spaces.Dict({
-                "main": spaces.Box(0, 255, (IMG_SIZE, IMG_SIZE, 3), np.uint8)}),
-            "agent_pos": spaces.Box(
-                STATE_LOW, STATE_HIGH, dtype=np.float32),
-        })
+        self.observation_space = spaces.Dict(
+            {
+                "pixels": spaces.Dict(
+                    {"main": spaces.Box(0, 255, (IMG_SIZE, IMG_SIZE, 3), np.uint8)}
+                ),
+                "agent_pos": spaces.Box(STATE_LOW, STATE_HIGH, dtype=np.float32),
+            }
+        )
         # Normalized action space; step de-normalizes internally.
         self.action_space = spaces.Box(-1.0, 1.0, (4,), dtype=np.float32)
         self.task = "push_cube"
@@ -215,17 +232,26 @@ class _RawPushCubeGym(gym.Env):
 
     def reset(self, *, seed=None, options=None):
         obs, info = self._sim.reset(seed=seed, options=options)
-        info = dict(info); info["is_success"] = False
+        info = dict(info)
+        info["is_success"] = False
         return self._raw_obs(obs), info
 
     def step(self, action):
-        a = np.asarray(action, dtype=np.float64).reshape(-1)[:4] * self._std + self._mean
+        a = (
+            np.asarray(action, dtype=np.float64).reshape(-1)[:4] * self._std
+            + self._mean
+        )
         a = np.clip(a, self._sim.action_space.low, self._sim.action_space.high)
         obs, reward, terminated, truncated, info = self._sim.step(a)
         info = dict(info)
         info.setdefault("is_success", bool(info.get("success", False)))
-        return self._raw_obs(obs), float(reward), bool(terminated), \
-            bool(truncated), info
+        return (
+            self._raw_obs(obs),
+            float(reward),
+            bool(terminated),
+            bool(truncated),
+            info,
+        )
 
     def render(self):
         return np.ascontiguousarray(self._sim.render(), np.uint8)
@@ -246,7 +272,8 @@ def canonical_observation(obs, *, flip_images=False):
             if image.ndim != 3 or image.shape[-1] != 3 or image.dtype != np.uint8:
                 raise ValueError(
                     f"Feature {key!r}: images must be HWC uint8, got "
-                    f"{image.shape}, {image.dtype}")
+                    f"{image.shape}, {image.dtype}"
+                )
             if flip_images:
                 image = image[::-1, ::-1]
             result[key] = np.ascontiguousarray(image)
@@ -254,14 +281,15 @@ def canonical_observation(obs, *, flip_images=False):
         result[OBS_STATE] = np.asarray(obs["agent_pos"], dtype=np.float32)
     if "environment_state" in obs:
         result["observation.environment_state"] = np.asarray(
-            obs["environment_state"], dtype=np.float32)
+            obs["environment_state"], dtype=np.float32
+        )
     return result
 
 
-def env_fns(task, n_envs, gym_id=None, gym_kwargs=None,
-            disable_env_checker=True):
+def env_fns(task, n_envs, gym_id=None, gym_kwargs=None, disable_env_checker=True):
     """Return ``{task: {0: [factory, ...]}}`` for ``n_envs`` sims."""
     from functools import partial
+
     make = partial(_make_base_env)
     return {task: {0: [make] * n_envs}}
 
@@ -271,8 +299,8 @@ def conventions(kwargs):
     return {
         "fps": 50,
         "control_mode": "delta",
-        "state_names": tuple(f"q{i}" for i in range(7)) + (
-            "cube_x", "cube_y", "cube_z", "target_x", "target_y", "target_z"),
+        "state_names": tuple(f"q{i}" for i in range(7))
+        + ("cube_x", "cube_y", "cube_z", "target_x", "target_y", "target_z"),
         "action_names": ("dx", "dy", "dz", "gripper"),
         "robot_type": "panda",
     }
