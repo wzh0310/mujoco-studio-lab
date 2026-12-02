@@ -42,7 +42,10 @@ import mujoco
 import numpy as np
 from gymnasium import spaces
 
-from .offscreen_render import PRESETS, OffscreenRenderer
+try:  # package import (pushcube_envs / envs)
+    from .offscreen_render import PRESETS, OffscreenRenderer
+except ImportError:  # direct import from scripts/ that put envs/ on sys.path
+    from offscreen_render import PRESETS, OffscreenRenderer
 
 DEFAULT_XML = os.path.join(
     os.path.dirname(__file__), "..", "assets", "scenes", "push_cube.xml"

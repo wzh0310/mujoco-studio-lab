@@ -37,7 +37,7 @@
 ```bash
 source /opt/miniconda3/etc/profile.d/conda.sh && conda activate mujoco
 export MUJOCO_GL=egl LIBGL_ALWAYS_SOFTWARE=1 EGL_PLATFORM=surfaceless
-cd /data/wzh/robot/mujoco-studio-lab
+cd <仓库根目录>
 mujoco-studio --model=assets/scenes/push_cube.xml --gfx=web --port=8082 --hot_reload=all
 ```
 
@@ -47,11 +47,11 @@ mujoco-studio --model=assets/scenes/push_cube.xml --gfx=web --port=8082 --hot_re
 
 ## 验证结果
 
-![全局视角](assets/scene_default.png)
+![全局视角](../assets/scene_default.png)
 
 *默认全局视角：机械臂位于桌面后方，末端悬停在桌面上方，橙色方块在桌面上，无穿模。*
 
-![拖动视角后](assets/scene_dragged.png)
+![拖动视角后](../assets/scene_dragged.png)
 
 *鼠标左键拖动后的视角，画面正常、无报错。*
 
@@ -59,7 +59,7 @@ mujoco-studio --model=assets/scenes/push_cube.xml --gfx=web --port=8082 --hot_re
 
 | `top_cam`（俯视，RGB 观测） | `global_cam`（全局斜侧） |
 | --- | --- |
-| ![top_cam](assets/top_cam.png) | ![global_cam](assets/global_cam.png) |
+| ![top_cam](../assets/top_cam.png) | ![global_cam](../assets/global_cam.png) |
 
 验证项：机械臂与桌面无穿模（`pens=0`）、末端悬停高度 0.105 m、两个相机画面正常、
 拖动视角 / 暂停播放无报错（浏览器 `Errors: 0`）。
